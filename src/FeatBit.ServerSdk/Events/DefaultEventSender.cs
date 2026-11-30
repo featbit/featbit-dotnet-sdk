@@ -13,8 +13,6 @@ namespace FeatBit.Sdk.Server.Events
 {
     internal partial class DefaultEventSender : IEventSender
     {
-        private static readonly TimeSpan DefaultConnectTimeout = TimeSpan.FromSeconds(1);
-
         private readonly Uri _eventUri;
         private const string EventPath = "api/public/insight/track";
         private readonly int _maxAttempts;
@@ -124,10 +122,7 @@ namespace FeatBit.Sdk.Server.Events
         private static HttpClient NewHttpClient()
         {
 #if NETCOREAPP
-            var handler = new SocketsHttpHandler
-            {
-                ConnectTimeout = DefaultConnectTimeout
-            };
+            var handler = new SocketsHttpHandler();
 #else
             var handler = new HttpClientHandler();
 #endif
