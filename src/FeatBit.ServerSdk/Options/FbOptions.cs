@@ -133,6 +133,25 @@ namespace FeatBit.Sdk.Server.Options
         public TimeSpan SendEventRetryInterval { get; set; }
 
         /// <summary>
+        /// The timeout for a single attempt to send events. A timed-out attempt is retried
+        /// (up to <see cref="MaxSendEventAttempts"/>).
+        /// </summary>
+        /// <value>Defaults to 5 seconds</value>
+        public TimeSpan SendEventTimeout { get; set; }
+
+        /// <summary>
+        /// How long event delivery is paused after the server rejects events (e.g. 401/403/404).
+        /// Doubles on each consecutive rejection up to <see cref="EventRejectionMaxBackoff"/>.
+        /// </summary>
+        internal TimeSpan EventRejectionBackoff { get; set; } = TimeSpan.FromMinutes(1);
+
+        /// <summary>
+        /// The maximum backoff time for event delivery after the server rejects events (e.g. 401/403/404).
+        /// After reaching this value, the backoff will stop increasing and stay at this value until a successful delivery.
+        /// </summary>
+        internal TimeSpan EventRejectionMaxBackoff { get; set; } = TimeSpan.FromMinutes(15);
+
+        /// <summary>
         /// The logger factory used by FbClient.
         /// </summary>
         /// <value>Defaults to <see cref="NullLoggerFactory.Instance"/></value>
@@ -168,6 +187,7 @@ namespace FeatBit.Sdk.Server.Options
             int maxEventPerRequest,
             int maxSendEventAttempts,
             TimeSpan sendEventRetryInterval,
+            TimeSpan sendEventTimeout,
             IBootstrapProvider bootstrapProvider,
             ILoggerFactory loggerFactory)
         {
@@ -192,6 +212,7 @@ namespace FeatBit.Sdk.Server.Options
             MaxEventPerRequest = maxEventPerRequest;
             MaxSendEventAttempts = maxSendEventAttempts;
             SendEventRetryInterval = sendEventRetryInterval;
+            SendEventTimeout = sendEventTimeout;
 
             BootstrapProvider = bootstrapProvider;
 
@@ -204,7 +225,11 @@ namespace FeatBit.Sdk.Server.Options
                 ConnectTimeout, CloseTimeout, KeepAliveInterval, KeepAliveTimeout, DataSyncTimeout,
                 ReconnectRetryDelays, MaxFlushWorker,
                 AutoFlushInterval, FlushTimeout, MaxEventsInQueue, MaxEventPerRequest, MaxSendEventAttempts,
-                SendEventRetryInterval, BootstrapProvider, LoggerFactory);
+                SendEventRetryInterval, SendEventTimeout, BootstrapProvider, LoggerFactory)
+            {
+                EventRejectionBackoff = EventRejectionBackoff,
+                EventRejectionMaxBackoff = EventRejectionMaxBackoff
+            };
 
             return newOptions;
         }
