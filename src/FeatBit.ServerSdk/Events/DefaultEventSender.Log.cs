@@ -14,7 +14,7 @@ namespace FeatBit.Sdk.Server.Events
             public static partial void SendFinished(ILogger logger, long elapsedMs, int status);
 
             [LoggerMessage(3, LogLevel.Debug, "Event sending attempt timed out.")]
-            public static partial void SendTaskWasCanceled(ILogger logger);
+            public static partial void SendTimedOut(ILogger logger);
 
             [LoggerMessage(4, LogLevel.Debug, "Exception occurred when sending event.")]
             public static partial void ErrorSendEvent(ILogger logger, Exception ex);

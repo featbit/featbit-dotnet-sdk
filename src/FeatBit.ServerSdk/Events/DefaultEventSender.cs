@@ -76,7 +76,8 @@ namespace FeatBit.Sdk.Server.Events
                 catch (OperationCanceledException) when (cts.IsCancellationRequested)
                 {
                     // Our own per-attempt timeout elapsed: the server is slow, which is transient. Retry.
-                    Log.SendTaskWasCanceled(_logger);
+                    Log.SendTimedOut(_logger);
+
                     isRecoverable = true;
                     error = $"request timed out after {_timeout.TotalSeconds:F1}s";
                 }
@@ -130,7 +131,7 @@ namespace FeatBit.Sdk.Server.Events
             {
                 // each attempt is bounded by SendEventTimeout; HttpClient's own 100s default would otherwise
                 // cut off attempts when SendEventTimeout is configured above 100 seconds
-                Timeout = System.Threading.Timeout.InfiniteTimeSpan
+                Timeout = Timeout.InfiniteTimeSpan
             };
             return client;
         }

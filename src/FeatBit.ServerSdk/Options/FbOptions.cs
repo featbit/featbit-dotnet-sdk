@@ -145,6 +145,10 @@ namespace FeatBit.Sdk.Server.Options
         /// </summary>
         internal TimeSpan EventRejectionBackoff { get; set; } = TimeSpan.FromMinutes(1);
 
+        /// <summary>
+        /// The maximum backoff time for event delivery after the server rejects events (e.g. 401/403/404).
+        /// After reaching this value, the backoff will stop increasing and stay at this value until a successful delivery.
+        /// </summary>
         internal TimeSpan EventRejectionMaxBackoff { get; set; } = TimeSpan.FromMinutes(15);
 
         /// <summary>

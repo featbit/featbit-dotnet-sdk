@@ -2,6 +2,9 @@ namespace FeatBit.Sdk.Server.Events
 {
     internal enum DeliveryStatus
     {
+        /// <summary>
+        /// The event was successfully delivered to the server.
+        /// </summary>
         Succeeded,
 
         /// <summary>

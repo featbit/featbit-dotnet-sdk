@@ -31,9 +31,10 @@ namespace FeatBit.Sdk.Server.Events
         // Events keep accumulating in the (bounded) buffer and are sent once the pause ends.
         private readonly TimeSpan _initialRejectionBackoff;
         private readonly TimeSpan _maxRejectionBackoff;
+        private TimeSpan _nextRejectionBackoff;
         private readonly object _suspensionLock = new object();
         private DateTime _resumeAt = DateTime.MinValue;
-        private TimeSpan _nextRejectionBackoff;
+
         internal bool IsSuspended => DateTime.UtcNow < ResumeAt; // internal for testing
         internal int DroppedOnLastRejection { get; private set; } // internal for testing
 
@@ -54,8 +55,6 @@ namespace FeatBit.Sdk.Server.Events
             _maxEventPerRequest = options.MaxEventPerRequest;
             _flushWorkersCounter = new CountdownEvent(1);
 
-            _logger = options.LoggerFactory.CreateLogger<DefaultEventDispatcher>();
-
             _buffer = buffer ?? new DefaultEventBuffer(options.MaxEventsInQueue);
             _sender = sender ?? new DefaultEventSender(options);
             _serializer = serializer ?? new DefaultEventSerializer();
@@ -65,6 +64,8 @@ namespace FeatBit.Sdk.Server.Events
             _maxRejectionBackoff = options.EventRejectionMaxBackoff;
             _nextRejectionBackoff = _initialRejectionBackoff;
             _queue = queue;
+
+            _logger = options.LoggerFactory.CreateLogger<DefaultEventDispatcher>();
 
             // Start the loop only after every field it uses has been assigned.
             // Here we use TaskFactory.StartNew instead of Task.Run() because that allows us to specify the
