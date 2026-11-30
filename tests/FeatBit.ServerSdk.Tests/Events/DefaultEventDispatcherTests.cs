@@ -132,6 +132,26 @@ public class DefaultEventDispatcherTests
     }
 
     [Fact]
+    public void InFlightRejectionDoesNotExtendCurrentPause()
+    {
+        var release = new TaskCompletionSource<DeliveryStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var test = new ConcurrentFlushTest(maxEventPerRequest: 1, call => call == 1
+            ? release.Task
+            : Task.FromResult(DeliveryStatus.Rejected));
+        using var dispatcher = test.Dispatcher;
+
+        var flush = test.StartFlush(eventCount: 2, untilCalls: 1);
+        test.RejectAnotherFlush();
+        var resumeAt = dispatcher.ResumeAt;
+
+        release.SetResult(DeliveryStatus.Rejected);
+        EnsureAsyncEventComplete(flush);
+
+        Assert.Equal(resumeAt, dispatcher.ResumeAt);
+        Assert.Equal(2, test.Calls);
+    }
+
+    [Fact]
     public void ActiveFlushKeepsItsRemainingEventsWhenAnotherFlushIsRejected()
     {
         // request 1 (worker A's first batch) is held open; request 2 (worker B) is rejected; later ones succeed

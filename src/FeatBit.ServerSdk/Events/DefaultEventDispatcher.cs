@@ -77,7 +77,7 @@ namespace FeatBit.Sdk.Server.Events
             );
         }
 
-        private DateTime ResumeAt
+        internal DateTime ResumeAt
         {
             get
             {
@@ -346,8 +346,15 @@ namespace FeatBit.Sdk.Server.Events
             TimeSpan backoff;
             lock (_suspensionLock)
             {
+                var now = DateTime.UtcNow;
+                if (now < _resumeAt)
+                {
+                    // already suspended
+                    return;
+                }
+
                 backoff = _nextRejectionBackoff;
-                _resumeAt = DateTime.UtcNow + backoff;
+                _resumeAt = now + backoff;
                 _nextRejectionBackoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, _maxRejectionBackoff.Ticks));
                 DroppedOnLastRejection = droppedEvents;
             }
