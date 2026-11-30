@@ -11,7 +11,7 @@ public class EventDeliveryTests
     [InlineData(401)]
     [InlineData(403)]
     [InlineData(404)]
-    public async Task One_rejection_pauses_delivery_instead_of_disabling_it(int status)
+    public async Task EventDeliveryResumesAfterRejection(int status)
     {
         await using var els = await FakeEls.StartAsync();
         els.OnTrack = (ctx, n) =>
@@ -50,7 +50,7 @@ public class EventDeliveryTests
 
     // #50: a batch rejected as too large is split instead of disabling delivery.
     [Fact]
-    public async Task Payload_too_large_is_split_and_delivered()
+    public async Task OversizedBatchIsSplitAndDelivered()
     {
         await using var els = await FakeEls.StartAsync();
         els.OnTrack = async (ctx, n) =>
@@ -96,7 +96,7 @@ public class EventDeliveryTests
 
     // #51: an attempt that exceeds the timeout used to drop the batch without retrying.
     [Fact]
-    public async Task Slow_event_endpoint_is_retried_instead_of_dropping_the_batch()
+    public async Task EventBatchIsDeliveredAfterSendTimeoutAndRetry()
     {
         await using var els = await FakeEls.StartAsync();
         els.OnTrack = async (ctx, n) =>
@@ -129,7 +129,7 @@ public class EventDeliveryTests
 
     // #51: the default timeout tolerates a response that takes longer than the old 2s limit.
     [Fact]
-    public async Task Default_timeout_tolerates_a_2_5s_response()
+    public async Task DefaultTimeoutAllowsSlowResponseWithoutRetry()
     {
         await using var els = await FakeEls.StartAsync();
         els.OnTrack = async (ctx, n) =>
