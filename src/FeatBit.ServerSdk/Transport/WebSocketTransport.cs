@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Net.WebSockets;
@@ -13,10 +14,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace FeatBit.Sdk.Server.Transport
 {
     // ref: https://github.com/dotnet/aspnetcore/blob/main/src/SignalR/clients/csharp/Http.Connections.Client/src/Internal/WebSocketsTransport.cs
-    internal sealed partial class WebSocketTransport : IDuplexPipe
+    internal sealed partial class WebSocketTransport
     {
         public PipeReader Input => _transport.Input;
-        public PipeWriter Output => _transport.Output;
 
         public WebSocketState State => _webSocket?.State ?? WebSocketState.None;
         public WebSocketCloseStatus? CloseStatus => _webSocket?.CloseStatus;
@@ -30,6 +30,8 @@ namespace FeatBit.Sdk.Server.Transport
         private IDuplexPipe _application;
 
         private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
+        private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1);
+        private volatile bool _stopping;
         private volatile bool _aborted;
         private Task Running { get; set; } = Task.CompletedTask;
         private readonly ILogger<WebSocketTransport> _logger;
@@ -252,6 +254,27 @@ namespace FeatBit.Sdk.Server.Transport
             }
         }
 
+        public async Task SendAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default)
+        {
+            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_stopping || payload.IsEmpty)
+                {
+                    return;
+                }
+
+                var writer = _transport.Output;
+                writer.Write(payload.Span);
+                TextMessageFormatter.WriteRecordSeparator(writer);
+                await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+
         private async Task StartSending(WebSocket socket)
         {
             Debug.Assert(_application != null);
@@ -265,8 +288,6 @@ namespace FeatBit.Sdk.Server.Transport
                     var result = await _application.Input.ReadAsync().ConfigureAwait(false);
                     var buffer = result.Buffer;
 
-                    // Get a frame from the application
-
                     try
                     {
                         if (result.IsCanceled)
@@ -274,19 +295,19 @@ namespace FeatBit.Sdk.Server.Transport
                             break;
                         }
 
-                        if (!buffer.IsEmpty)
+                        while (TextMessageParser.TryParseMessage(ref buffer, out var payload))
                         {
                             try
                             {
-                                Log.ReceivedFromApp(_logger, buffer.Length);
+                                Log.ReceivedFromApp(_logger, payload.Length);
                                 if (WebSocketCanSend(socket))
                                 {
-                                    await socket.SendAsync(buffer, WebSocketMessageType.Text, _stopCts.Token)
+                                    await socket.SendAsync(payload, WebSocketMessageType.Text, _stopCts.Token)
                                         .ConfigureAwait(false);
                                 }
                                 else
                                 {
-                                    break;
+                                    return;
                                 }
                             }
                             catch (Exception ex)
@@ -296,17 +317,17 @@ namespace FeatBit.Sdk.Server.Transport
                                     Log.ErrorSendingMessage(_logger, ex);
                                 }
 
-                                break;
+                                return;
                             }
                         }
-                        else if (result.IsCompleted)
+                        if (result.IsCompleted)
                         {
                             break;
                         }
                     }
                     finally
                     {
-                        _application.Input.AdvanceTo(buffer.End);
+                        _application.Input.AdvanceTo(buffer.Start, buffer.End);
                     }
                 }
             }
@@ -357,7 +378,7 @@ namespace FeatBit.Sdk.Server.Transport
                 return;
             }
 
-            _transport.Output.Complete();
+            _stopping = true;
             _transport.Input.Complete();
 
             // Cancel any pending reads from the application, this should start the entire shutdown process
@@ -365,6 +386,18 @@ namespace FeatBit.Sdk.Server.Transport
 
             // Start ungraceful close timer
             _stopCts.CancelAfter(_options.CloseTimeout);
+
+            // Release a writer waiting on backpressure before completing the pipe.
+            _transport.Output.CancelPendingFlush();
+            await _sendLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                _transport.Output.Complete();
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
 
             try
             {

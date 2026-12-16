@@ -525,7 +525,7 @@ namespace FeatBit.Sdk.Server.Transport
             var state = transport?.State ?? WebSocketState.Closed;
             if (state == WebSocketState.Open)
             {
-                await transport.Output.WriteAsync(source, ct);
+                await transport!.SendAsync(source, ct);
             }
             else
             {
