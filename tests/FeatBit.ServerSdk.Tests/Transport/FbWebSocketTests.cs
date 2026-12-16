@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Net.WebSockets;
 using System.Text;
+using FeatBit.Sdk.Server.Options;
 
 namespace FeatBit.Sdk.Server.Transport;
 
@@ -12,6 +13,28 @@ public class FbWebSocketTests
     public FbWebSocketTests(TestApp app)
     {
         _app = app;
+    }
+
+    [Theory]
+    [InlineData("wss://example.com/featbit")]
+    [InlineData("wss://example.com/featbit/")]
+    public async Task PreservesStreamingUriPathPrefix(string baseUri)
+    {
+        var options = new FbOptionsBuilder("secret").Streaming(new Uri(baseUri)).Build();
+        Uri requestUri = null;
+        var connectionFailure = new WebSocketException();
+        var fbWebSocket = new FbWebSocket(options, op => new WebSocketTransport(op, webSocketFactory: (uri, _) =>
+        {
+            requestUri = uri;
+            return Task.FromException<WebSocket>(connectionFailure);
+        }));
+
+        var exception = await Assert.ThrowsAsync<WebSocketException>(
+            () => fbWebSocket.ConnectAsync(isReconnecting: true));
+
+        Assert.Same(connectionFailure, exception);
+        Assert.Equal("/featbit/streaming", requestUri.AbsolutePath);
+        Assert.StartsWith("?type=server&token=", requestUri.Query);
     }
 
     [Fact]
