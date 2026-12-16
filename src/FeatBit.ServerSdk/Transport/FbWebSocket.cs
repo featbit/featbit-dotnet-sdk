@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FeatBit.Sdk.Server.Options;
 using FeatBit.Sdk.Server.Retry;
+using FeatBit.Sdk.Server.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace FeatBit.Sdk.Server.Transport
@@ -179,7 +180,7 @@ namespace FeatBit.Sdk.Server.Transport
         private static Uri DefaultWebSocketUriResolver(FbOptions options)
         {
             var token = ConnectionToken.New(options.EnvSecret);
-            var websocketUri = new Uri(options.StreamingUri, $"streaming?type=server&token={token}");
+            var websocketUri = new Uri(options.StreamingUri.WithTrailingSlash(), $"streaming?type=server&token={token}");
             return websocketUri;
         }
 

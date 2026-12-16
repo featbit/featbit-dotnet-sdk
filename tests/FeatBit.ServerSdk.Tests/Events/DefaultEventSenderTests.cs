@@ -7,6 +7,20 @@ namespace FeatBit.Sdk.Server.Events;
 public class DefaultEventSenderTests
 {
     [Theory]
+    [InlineData("https://example.com/featbit")]
+    [InlineData("https://example.com/featbit/")]
+    public async Task PreservesEventUriPathPrefix(string baseUri)
+    {
+        var options = new FbOptionsBuilder("secret").Event(new Uri(baseUri)).Build();
+        var handler = new EventHttpMessageHandlerMock(_ => HttpStatusCode.OK);
+        using var httpClient = new HttpClient(handler);
+        var sender = new DefaultEventSender(options, httpClient);
+
+        Assert.Equal(DeliveryStatus.Succeeded, await sender.SendAsync(Encoding.UTF8.GetBytes("[]")));
+        Assert.Equal("/featbit/api/public/insight/track", handler.RequestUri.AbsolutePath);
+    }
+
+    [Theory]
     // ok
     [InlineData(HttpStatusCode.OK, DeliveryStatus.Succeeded)]
 
@@ -99,6 +113,7 @@ internal sealed class EventHttpMessageHandlerMock : HttpMessageHandler
     private readonly TimeSpan _delayAll;
 
     public int Calls => _sequence;
+    public Uri RequestUri { get; private set; }
 
     public EventHttpMessageHandlerMock(
         Func<int, HttpStatusCode> sequencedCode,
@@ -116,6 +131,7 @@ internal sealed class EventHttpMessageHandlerMock : HttpMessageHandler
     {
         Assert.Equal("secret", request.Headers.Authorization?.Scheme);
         Assert.Equal(HttpMethod.Post, request.Method);
+        RequestUri = request.RequestUri;
 
         var sequence = _sequence++;
         var delay = sequence == 0 && _delayFirst > TimeSpan.Zero ? _delayFirst : _delayAll;

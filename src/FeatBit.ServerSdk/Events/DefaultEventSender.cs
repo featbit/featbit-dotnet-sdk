@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FeatBit.Sdk.Server.Http;
 using FeatBit.Sdk.Server.Options;
+using FeatBit.Sdk.Server.Utils;
 using Microsoft.Extensions.Logging;
 
 namespace FeatBit.Sdk.Server.Events
@@ -34,7 +35,7 @@ namespace FeatBit.Sdk.Server.Events
             _httpClient = httpClient ?? NewHttpClient();
             AddDefaultHeaders(options);
 
-            _eventUri = new Uri(options.EventUri, EventPath);
+            _eventUri = new Uri(options.EventUri.WithTrailingSlash(), EventPath);
             _maxAttempts = options.MaxSendEventAttempts;
             _retryInterval = options.SendEventRetryInterval;
             _timeout = options.SendEventTimeout;
